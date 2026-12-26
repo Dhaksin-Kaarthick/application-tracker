@@ -230,7 +230,8 @@ dd { white-space: pre-wrap; overflow-wrap: anywhere; }
 .gate-card { width: min(28rem, 100vw - 2.25rem); padding: 2rem; display: grid; gap: 1.1rem; }
 .gate h1 { font-size: 1.5rem; }
 .gate > .legal-links { margin-top: 0; }
-.google { padding-block: 0.65rem; }
+button.google { display: flex; align-items: center; justify-content: center; gap: 0.7rem; padding-block: 0.65rem; background: #131314; border-color: #8e918f; color: #e3e3e3; }
+button.google:hover { background: #242427; border-color: #e3e3e3; }
 .or { text-align: center; color: var(--muted); font-size: 0.9375rem; }
 .problem { color: var(--late); font-weight: 600; }
 .switch { display: flex; justify-content: space-between; gap: 1rem; }
