@@ -9,6 +9,7 @@ export async function readCv(fileName: string, data: Buffer): Promise<string> {
   try {
     if (extension === 'pdf') {
       const pdf = await getDocumentProxy(new Uint8Array(data));
+      if (pdf.numPages > 30) throw new UserError('That PDF has more than 30 pages. Upload just your CV.');
       text = (await extractText(pdf, { mergePages: false })).text.join('\n\n');
     } else if (extension === 'docx') {
       text = (await mammoth.extractRawText({ buffer: data })).value;

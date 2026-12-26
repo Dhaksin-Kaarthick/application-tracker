@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react';
+import { calendarFile } from '../shared/calendar.ts';
 import { today } from '../shared/dates.ts';
 import { isClosed, STATUS_LABEL, STATUSES, type Application, type Match, type SkillResult, type Status, type StatusEvent } from '../shared/types.ts';
 import { api, type Run } from './api.ts';
 import { ApplicationForm } from './ApplicationForm.tsx';
+import { download } from './download.ts';
 import { dueText, inDays, plural, shortDate } from './format.ts';
 
 function Skills({ title, skills, found }: { title: string; skills: SkillResult[]; found: boolean }) {
@@ -62,7 +64,11 @@ function Reminders({ app, run }: { app: Application; run: Run }) {
               <input type="checkbox" checked={r.done} onChange={(e) => run(api.updateReminder(r.id, { done: e.target.checked }))} />
               <span>{r.done ? `${r.note}, due ${shortDate(r.due_on)}` : dueText(r)}</span>
             </label>
-            {!r.done && <a href={`/api/reminders/${r.id}/calendar.ics`} download>Add to calendar</a>}
+            {!r.done && (
+              <button className="link" onClick={() => download('follow-up.ics', 'text/calendar', calendarFile({ ...app, ...r }))}>
+                Add to calendar
+              </button>
+            )}
             <button className="link" aria-label={`Delete reminder: ${r.note}`} onClick={() => run(api.deleteReminder(r.id))}>Delete</button>
           </li>
         ))}

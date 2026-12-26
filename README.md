@@ -1,18 +1,32 @@
-# Job application tracker
+# Job application tracker (online version)
 
-See where you applied, when to follow up, and how your CV compares with each job description. See [PLAN.md](PLAN.md) for the design.
+Job seekers sign up, track their own applications, and get follow-up reminders by email. See [LAUNCH_PLAN.md](LAUNCH_PLAN.md) for progress.
 
-## Run it
-Needs Node.js 24 or later.
+## Run it on your computer
+Needs Node.js 24 or later. Works offline: it uses a built-in database and a stand-in for Supabase sign-in.
 
     npm install
-    npm run build
-    npm start
+    npm run dev
 
-Then open http://localhost:4173. While changing the code, use `npm run dev` instead of the last two commands.
-
-Your data is saved in `data/tracker.db`. Copy that file while the tracker is stopped to back it up.
+Open http://localhost:5180. New accounts are confirmed straight away. "Continue with Google" only works on the real site.
+To see the reminder emails without sending them: `curl -X POST http://localhost:5180/dev/send-reminders`
 
 ## Check it
     npm test
     npm run typecheck
+
+## How it fits together
+- `src/`: interface
+- `server/`: API, CV reading, matching, reminder emails
+- `api/`: what Vercel runs (the API, and an hourly private job)
+- `supabase/migrations/`: database structure
+- `dev/`: offline stand-ins; never used on the real site
+
+## How data stays private
+- The server checks the sign-in token on every request.
+- The database applies row level security, so a query for one user can't return another's rows even if the code has a mistake.
+- Tables are in a private `tracker` schema that Supabase's public API doesn't expose. Don't add it to "Exposed schemas".
+- Logs never contain CV text or email addresses.
+
+## Settings
+See [.env.example](.env.example). Real values belong in Vercel, never in this folder.

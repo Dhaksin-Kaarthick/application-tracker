@@ -1,12 +1,23 @@
 import type { AppState } from '../shared/types.ts';
+import { supabase } from './session.ts';
 
-async function send<T>(method: string, path: string, body?: BodyInit, headers?: HeadersInit): Promise<T> {
+async function send<T>(method: string, path: string, body?: BodyInit, headers?: Record<string, string>): Promise<T> {
+  const { data: auth } = await supabase.auth.getSession();
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, { method, body, headers });
+    res = await fetch(`/api${path}`, {
+      method,
+      body,
+      headers: {
+        ...headers,
+        'X-Time-Zone': Intl.DateTimeFormat().resolvedOptions().timeZone,
+        ...(auth.session && { Authorization: `Bearer ${auth.session.access_token}` }),
+      },
+    });
   } catch {
-    throw new Error('The tracker isn’t running. Start it again with "npm run dev", then retry.');
+    throw new Error('Can’t reach the tracker. Check your internet connection, then try again.');
   }
+  if (res.status === 401) await supabase.auth.signOut({ scope: 'local' });
   const data = await res.json().catch(() => null);
   if (!res.ok || !data) throw new Error(data?.error ?? 'Something went wrong on the server. Try again.');
   return data as T;
@@ -25,6 +36,11 @@ export const api = {
     json('POST', `/applications/${applicationId}/reminders`, body),
   updateReminder: (id: number, body: { due_on?: string; done?: boolean }) => json('PATCH', `/reminders/${id}`, body),
   deleteReminder: (id: number) => send<AppState>('DELETE', `/reminders/${id}`),
+  setEmailReminders: (on: boolean) => json('PATCH', '/settings', { email_reminders: on }),
+  importData: (file: string) => send<AppState>('POST', '/import', file, { 'Content-Type': 'application/json' }),
+  deleteAccount: () => send<{ ok: true }>('DELETE', '/account'),
+  unsubscribe: (token: string) => send<{ ok: true }>('POST', `/unsubscribe?token=${encodeURIComponent(token)}`),
+  deleteCv: () => send<AppState>('DELETE', '/cv'),
   pasteCv: (text: string) => json('PUT', '/cv', { text }),
   uploadCv: (file: File) =>
     send<AppState>('POST', '/cv/upload', file, {

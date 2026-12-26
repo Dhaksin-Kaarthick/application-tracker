@@ -72,4 +72,5 @@ export interface Cv {
 export interface AppState {
   applications: Application[];
   cv: Cv | null;
+  settings: { email: string; email_reminders: boolean };
 }

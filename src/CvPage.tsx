@@ -26,7 +26,7 @@ export function CvPage({ cv, run }: { cv: Cv | null; run: Run }) {
   return (
     <div className="narrow">
       <h1>Your CV</h1>
-      <p>Every job description you add is compared with this CV. It stays on this computer.</p>
+      <p>Every job description you add is compared with this CV. Only you can see it.</p>
       {cv && (
         <section className="panel">
           <h2>{cv.name}</h2>
@@ -36,13 +36,16 @@ export function CvPage({ cv, run }: { cv: Cv | null; run: Run }) {
             <summary>Check the text that was read</summary>
             <p className="prose">{cv.text}</p>
           </details>
+          <div className="actions">
+            <button className="danger" onClick={() => window.confirm('Delete your CV from the tracker?') && run(api.deleteCv())}>Delete CV</button>
+          </div>
         </section>
       )}
       <section className="panel">
         <h2>{cv ? 'Replace it' : 'Add it'}</h2>
         <label className="upload">
           {busy ? 'Reading…' : 'Upload a file'}
-          <span className="hint">PDF, DOCX or TXT, up to 10 MB</span>
+          <span className="hint">PDF, DOCX or TXT, up to 4 MB</span>
           <input type="file" accept=".pdf,.docx,.txt,.md" disabled={busy} onChange={upload} />
         </label>
         <form className="form" onSubmit={paste}>

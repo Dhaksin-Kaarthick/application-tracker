@@ -200,6 +200,19 @@ dd { white-space: pre-wrap; overflow-wrap: anywhere; }
 .upload { display: grid; gap: 0.3rem; font-weight: 600; margin-bottom: 1.5rem; }
 .upload input { font-weight: 400; }
 
+/* Signed out */
+.gate { min-height: 100vh; display: grid; place-content: center; padding-block: 2rem; }
+.gate .panel { width: min(28rem, 100vw - 2rem); padding: 2rem; display: grid; gap: 1.1rem; }
+.gate h1 { font-size: 2rem; }
+.google { padding-block: 0.65rem; }
+.or { text-align: center; color: var(--muted); font-size: 0.9375rem; }
+.problem { color: var(--late); font-weight: 600; }
+.switch { display: flex; justify-content: space-between; gap: 1rem; }
+.check { display: flex; gap: 0.75rem; align-items: start; }
+.check .quiet { display: block; }
+.panel > p + .actions { margin-top: 0.75rem; }
+.panel > .actions + .upload, .confirm { margin: 1.5rem 0 0; }
+
 @media (max-width: 60rem) {
   .columns { grid-template-columns: 1fr; }
   .timeline { --cols: 11rem minmax(0, 1fr) 11rem; }
@@ -231,6 +244,7 @@ dd { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 
 @media (max-width: 30rem) {
+  .topbar .wide { display: none; }
   .scale span:nth-child(2) { display: none; }
 }
 

@@ -1,16 +1,17 @@
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { addDays, today } from '../shared/dates.ts';
+import { addDays } from '../shared/dates.ts';
 import {
   STATUS_LABEL, type Application, type ApplicationFields, type AppState, type Cv, type Reminder, type Status, type StatusEvent,
 } from '../shared/types.ts';
+import { asUser, type Database, type Tx } from './database.ts';
 import { UserError } from './errors.ts';
 import { compare, cvSkills } from './match.ts';
 
 export const FIELDS = [
   'company', 'role', 'url', 'location', 'salary', 'contact', 'notes', 'job_description', 'applied_on',
 ] as const satisfies readonly (keyof ApplicationFields)[];
+
+const MAX_APPLICATIONS = 500;
+const MAX_REMINDERS = 50;
 
 export interface NewApplication extends ApplicationFields {
   status: Status;
@@ -19,213 +20,274 @@ export interface NewApplication extends ApplicationFields {
   follow_up_on: string | null;
 }
 
-type Row<T, K extends string = 'application_id'> = T & Record<K, number>;
+/** An application from a data file, with its whole history. */
+export interface ImportedApplication extends ApplicationFields {
+  status: Status;
+  events: { status: Status; date: string }[];
+  reminders: { due_on: string; note: string; done: boolean }[];
+}
 
+export interface User {
+  id: string;
+  email: string;
+}
+
+type Child<T> = T & { application_id: number };
+
+/** One person's data. Row level security limits every query here to rows they own. */
 export class Store {
-  private db: DatabaseSync;
+  private db: Database;
+  private user: User;
+  /** Today's date where the user is. */
+  private today: string;
 
-  constructor(path: string) {
-    if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
-    this.db = new DatabaseSync(path);
-    this.db.exec(`
-      PRAGMA foreign_keys = ON;
-      CREATE TABLE IF NOT EXISTS applications (
-        id INTEGER PRIMARY KEY,
-        company TEXT NOT NULL,
-        role TEXT NOT NULL,
-        url TEXT NOT NULL,
-        location TEXT NOT NULL,
-        salary TEXT NOT NULL,
-        contact TEXT NOT NULL,
-        notes TEXT NOT NULL,
-        job_description TEXT NOT NULL,
-        applied_on TEXT,
-        status TEXT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS events (
-        id INTEGER PRIMARY KEY,
-        application_id INTEGER NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
-        status TEXT NOT NULL,
-        date TEXT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS reminders (
-        id INTEGER PRIMARY KEY,
-        application_id INTEGER NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
-        due_on TEXT NOT NULL,
-        note TEXT NOT NULL,
-        done INTEGER NOT NULL DEFAULT 0
-      );
-      CREATE TABLE IF NOT EXISTS cv (
-        id INTEGER PRIMARY KEY CHECK (id = 1),
-        name TEXT NOT NULL,
-        text TEXT NOT NULL,
-        updated_on TEXT NOT NULL
-      );
-    `);
+  constructor(db: Database, user: User, today: string) {
+    this.db = db;
+    this.user = user;
+    this.today = today;
   }
 
-  close() {
-    this.db.close();
+  private run<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
+    return asUser(this.db, this.user.id, work);
   }
 
-  private transaction<T>(work: () => T): T {
-    this.db.exec('BEGIN');
-    try {
-      const result = work();
-      this.db.exec('COMMIT');
-      return result;
-    } catch (error) {
-      this.db.exec('ROLLBACK');
-      throw error;
+  state(timeZone: string): Promise<AppState> {
+    return this.run(async (tx) => {
+      const profile = await tx.query<{ email_reminders: boolean; time_zone: string }>('select email_reminders, time_zone from tracker.profiles');
+      if (profile.rows[0]?.time_zone !== timeZone) {
+        await tx.query(
+          `insert into tracker.profiles (user_id, time_zone) values ($1, $2)
+           on conflict (user_id) do update set time_zone = excluded.time_zone`,
+          [this.user.id, timeZone],
+        );
+      }
+      const cvRow = (await tx.query<Omit<Cv, 'skills'>>('select name, text, updated_on::text from tracker.cvs')).rows[0];
+      const events = await tx.query<Child<StatusEvent>>(
+        'select id, application_id, status, date::text from tracker.events order by events.date, id',
+      );
+      const reminders = await tx.query<Child<Reminder>>(
+        'select id, application_id, due_on::text, note, done from tracker.reminders order by reminders.due_on, id',
+      );
+      const applications = await tx.query<Omit<Application, 'events' | 'reminders' | 'match'>>(
+        `select id, company, role, url, location, salary, contact, notes, job_description, applied_on::text, status
+         from tracker.applications order by id desc`,
+      );
+      const cv = cvRow ? { ...cvRow, skills: cvSkills(cvRow.text) } : null;
+      const eventsOf = Map.groupBy(events.rows, (e) => e.application_id);
+      const remindersOf = Map.groupBy(reminders.rows, (r) => r.application_id);
+      return {
+        cv,
+        settings: { email: this.user.email, email_reminders: profile.rows[0]?.email_reminders ?? true },
+        applications: applications.rows.map((row) => ({
+          ...row,
+          events: (eventsOf.get(row.id) ?? []).map(({ application_id: _, ...event }) => event),
+          reminders: (remindersOf.get(row.id) ?? []).map(({ application_id: _, ...reminder }) => reminder),
+          match: cv && row.job_description.trim() ? compare(cv.text, row.job_description) : null,
+        })),
+      };
+    });
+  }
+
+  private async insertApplication(tx: Tx, input: ApplicationFields & { status: Status }): Promise<number> {
+    const { rows } = await tx.query<{ id: number }>(
+      `insert into tracker.applications (${FIELDS.join(', ')}, status)
+       values (${FIELDS.map((_, i) => `$${i + 1}`).join(', ')}, $${FIELDS.length + 1}) returning id`,
+      [...FIELDS.map((f) => input[f]), input.status],
+    );
+    return rows[0].id;
+  }
+
+  private async checkRoom(tx: Tx, adding: number) {
+    const { rows } = await tx.query<{ count: number }>('select count(*)::int as count from tracker.applications');
+    if (rows[0].count + adding > MAX_APPLICATIONS) {
+      throw new UserError(`You can keep up to ${MAX_APPLICATIONS} applications. Delete some old ones first.`);
     }
   }
 
-  state(): AppState {
-    const cvRow = this.db.prepare('SELECT name, text, updated_on FROM cv').get() as unknown as Omit<Cv, 'skills'> | undefined;
-    const cv = cvRow ? { ...cvRow, skills: cvSkills(cvRow.text) } : null;
-    const events = this.db.prepare('SELECT * FROM events ORDER BY date, id').all() as unknown as Row<StatusEvent>[];
-    const reminders = this.db.prepare('SELECT * FROM reminders ORDER BY due_on, id').all() as unknown as Row<Reminder>[];
-    const rows = this.db.prepare('SELECT * FROM applications ORDER BY id DESC').all() as unknown as Application[];
-    return {
-      cv,
-      applications: rows.map((row) => ({
-        ...row,
-        events: events.filter((e) => e.application_id === row.id).map(({ id, status, date }) => ({ id, status, date })),
-        reminders: reminders
-          .filter((r) => r.application_id === row.id)
-          .map(({ id, due_on, note, done }) => ({ id, due_on, note, done: Boolean(done) })),
-        match: cv && row.job_description.trim() ? compare(cv.text, row.job_description) : null,
-      })),
-    };
+  private addEvent(tx: Tx, applicationId: number, status: Status, date: string) {
+    return tx.query('insert into tracker.events (application_id, status, date) values ($1, $2, $3)', [applicationId, status, date]);
   }
 
-  private addEvent(applicationId: number, status: Status, date: string) {
-    this.db.prepare('INSERT INTO events (application_id, status, date) VALUES (?, ?, ?)').run(applicationId, status, date);
+  private insertReminder(tx: Tx, applicationId: number, dueOn: string, note: string, done = false) {
+    return tx.query('insert into tracker.reminders (application_id, due_on, note, done) values ($1, $2, $3, $4)', [
+      applicationId, dueOn, note, done,
+    ]);
   }
 
-  create(input: NewApplication): number {
-    return this.transaction(() => {
-      const appliedOn = input.status === 'saved' ? null : (input.applied_on ?? today());
-      const { lastInsertRowid } = this.db
-        .prepare(`INSERT INTO applications (${FIELDS.join(', ')}, status) VALUES (${FIELDS.map(() => '?').join(', ')}, ?)`)
-        .run(...FIELDS.map((f) => (f === 'applied_on' ? appliedOn : input[f])), input.status);
-      const id = Number(lastInsertRowid);
-      if (appliedOn) this.addEvent(id, 'applied', appliedOn);
+  create(input: NewApplication): Promise<number> {
+    return this.run(async (tx) => {
+      await this.checkRoom(tx, 1);
+      const appliedOn = input.status === 'saved' ? null : (input.applied_on ?? this.today);
+      if (appliedOn && appliedOn > this.today) throw new UserError('The applied date can’t be in the future.');
+      const id = await this.insertApplication(tx, { ...input, applied_on: appliedOn });
+      if (appliedOn) await this.addEvent(tx, id, 'applied', appliedOn);
       if (input.status !== 'applied') {
-        const statusOn = input.status_on ?? today();
-        if (statusOn > today()) throw new UserError('The status date can’t be in the future.');
+        const statusOn = input.status_on ?? this.today;
+        if (statusOn > this.today) throw new UserError('The status date can’t be in the future.');
         if (appliedOn && statusOn < appliedOn) {
           throw new UserError(`The ${STATUS_LABEL[input.status].toLowerCase()} date can’t be before the date you applied.`);
         }
-        this.addEvent(id, input.status, statusOn);
+        await this.addEvent(tx, id, input.status, statusOn);
       }
-      if (input.follow_up_on) this.addReminder(id, input.follow_up_on, input.status === 'saved' ? 'Send application' : 'Follow up');
+      if (input.follow_up_on) {
+        await this.insertReminder(tx, id, input.follow_up_on, input.status === 'saved' ? 'Send application' : 'Follow up');
+      }
       return id;
     });
   }
 
+  importAll(applications: ImportedApplication[], cv: { name: string; text: string } | null): Promise<void> {
+    return this.run(async (tx) => {
+      await this.checkRoom(tx, applications.length);
+      for (const application of applications) {
+        const id = await this.insertApplication(tx, application);
+        for (const e of application.events) await this.addEvent(tx, id, e.status, e.date);
+        for (const r of application.reminders) await this.insertReminder(tx, id, r.due_on, r.note, r.done);
+      }
+      if (cv) await this.writeCv(tx, cv.name, cv.text);
+    });
+  }
+
   /** Changes when a status was reached. Returns false when it doesn't exist. */
-  moveEvent(eventId: number, date: string): boolean {
-    return this.transaction(() => {
-      const event = this.db.prepare('SELECT application_id FROM events WHERE id = ?').get(eventId) as
-        | { application_id: number }
-        | undefined;
-      if (!event) return false;
-      this.setEventDate(event.application_id, eventId, date);
+  moveEvent(eventId: number, date: string): Promise<boolean> {
+    return this.run(async (tx) => {
+      const { rows } = await tx.query<{ application_id: number }>('select application_id from tracker.events where id = $1', [eventId]);
+      if (!rows.length) return false;
+      const applicationId = rows[0].application_id;
+      await this.setEventDate(tx, applicationId, eventId, date);
       // The "Applied on" detail is the date of the first application event.
-      this.db
-        .prepare(`UPDATE applications SET applied_on = ?1 WHERE id = ?2 AND ?3 =
-                  (SELECT id FROM events WHERE application_id = ?2 AND status = 'applied' ORDER BY date, id LIMIT 1)`)
-        .run(date, event.application_id, eventId);
+      await tx.query(
+        `update tracker.applications set applied_on = $1 where id = $2 and $3 =
+           (select id from tracker.events where application_id = $2 and status = 'applied' order by date, id limit 1)`,
+        [date, applicationId, eventId],
+      );
       return true;
     });
   }
 
   /** History is read in date order, so a date may not jump past the stages around it. */
-  private setEventDate(applicationId: number, eventId: number, date: string) {
-    const events = this.db
-      .prepare('SELECT id, status, date FROM events WHERE application_id = ? ORDER BY date, id')
-      .all(applicationId) as unknown as StatusEvent[];
+  private async setEventDate(tx: Tx, applicationId: number, eventId: number, date: string) {
+    const { rows: events } = await tx.query<StatusEvent>(
+      'select id, status, date::text from tracker.events where application_id = $1 order by events.date, id',
+      [applicationId],
+    );
     const index = events.findIndex((e) => e.id === eventId);
     const before = events[index - 1];
     const after = events[index + 1];
     const label = STATUS_LABEL[events[index].status].toLowerCase();
-    if (date > today()) throw new UserError(`The ${label} date can’t be in the future.`);
+    if (date > this.today) throw new UserError(`The ${label} date can’t be in the future.`);
     if (before && date < before.date) {
       throw new UserError(`The ${label} date can’t be earlier than the ${STATUS_LABEL[before.status].toLowerCase()} date.`);
     }
     if (after && date > after.date) {
       throw new UserError(`The ${label} date can’t be later than the ${STATUS_LABEL[after.status].toLowerCase()} date.`);
     }
-    this.db.prepare('UPDATE events SET date = ? WHERE id = ?').run(date, eventId);
+    await tx.query('update tracker.events set date = $1 where id = $2', [date, eventId]);
   }
 
   /** Returns false when the application doesn't exist. */
-  update(id: number, changes: Partial<ApplicationFields> & { status?: Status }): boolean {
-    return this.transaction(() => {
-      const current = this.db.prepare('SELECT status, applied_on FROM applications WHERE id = ?').get(id) as
-        | { status: Status; applied_on: string | null }
-        | undefined;
+  update(id: number, changes: Partial<ApplicationFields> & { status?: Status }): Promise<boolean> {
+    return this.run(async (tx) => {
+      const { rows } = await tx.query<{ status: Status; applied_on: string | null }>(
+        'select status, applied_on::text from tracker.applications where id = $1 for update',
+        [id],
+      );
+      const current = rows[0];
       if (!current) return false;
 
-      for (const field of FIELDS) {
-        const value = changes[field];
-        if (value !== undefined) this.db.prepare(`UPDATE applications SET ${field} = ? WHERE id = ?`).run(value, id);
+      const changed = FIELDS.filter((f) => changes[f] !== undefined);
+      if (changed.length) {
+        await tx.query(
+          `update tracker.applications set ${changed.map((f, i) => `${f} = $${i + 2}`).join(', ')} where id = $1`,
+          [id, ...changed.map((f) => changes[f])],
+        );
       }
       if (changes.applied_on && changes.applied_on !== current.applied_on) {
-        const first = this.db
-          .prepare("SELECT id FROM events WHERE application_id = ? AND status = 'applied' ORDER BY date, id")
-          .get(id) as { id: number } | undefined;
-        if (first) this.setEventDate(id, first.id, changes.applied_on);
+        const first = await tx.query<{ id: number }>(
+          "select id from tracker.events where application_id = $1 and status = 'applied' order by date, id limit 1",
+          [id],
+        );
+        if (first.rows.length) await this.setEventDate(tx, id, first.rows[0].id, changes.applied_on);
       }
 
       if (changes.status && changes.status !== current.status) {
-        this.db.prepare('UPDATE applications SET status = ? WHERE id = ?').run(changes.status, id);
-        this.addEvent(id, changes.status, today());
+        await tx.query('update tracker.applications set status = $1 where id = $2', [changes.status, id]);
+        await this.addEvent(tx, id, changes.status, this.today);
         if (changes.status === 'applied' && !current.applied_on) {
-          this.db.prepare('UPDATE applications SET applied_on = ? WHERE id = ?').run(today(), id);
+          await tx.query('update tracker.applications set applied_on = $1 where id = $2', [this.today, id]);
           // "Send application" is finished; the next thing to remember is the follow-up.
-          this.db.prepare('UPDATE reminders SET done = 1 WHERE application_id = ?').run(id);
-          this.addReminder(id, addDays(today(), 7), 'Follow up');
+          await tx.query('update tracker.reminders set done = true where application_id = $1', [id]);
+          await this.insertReminder(tx, id, addDays(this.today, 7), 'Follow up');
         }
       }
       return true;
     });
   }
 
-  remove(id: number): boolean {
-    return this.db.prepare('DELETE FROM applications WHERE id = ?').run(id).changes > 0;
+  private async affects(sql: string, params: unknown[]): Promise<boolean> {
+    return this.run(async (tx) => (await tx.query(`${sql} returning 1`, params)).rows.length > 0);
   }
 
-  exists(id: number): boolean {
-    return this.db.prepare('SELECT 1 FROM applications WHERE id = ?').get(id) !== undefined;
+  remove(id: number) {
+    return this.affects('delete from tracker.applications where id = $1', [id]);
   }
 
-  addReminder(applicationId: number, dueOn: string, note: string) {
-    this.db.prepare('INSERT INTO reminders (application_id, due_on, note) VALUES (?, ?, ?)').run(applicationId, dueOn, note);
+  /** Returns false when the application doesn't exist. */
+  addReminder(applicationId: number, dueOn: string, note: string): Promise<boolean> {
+    return this.run(async (tx) => {
+      const { rows } = await tx.query<{ count: number }>(
+        `select (select count(*)::int from tracker.reminders where application_id = a.id) as count
+         from tracker.applications a where id = $1`,
+        [applicationId],
+      );
+      if (!rows.length) return false;
+      if (rows[0].count >= MAX_REMINDERS) throw new UserError('This application has too many reminders. Delete some first.');
+      await this.insertReminder(tx, applicationId, dueOn, note);
+      return true;
+    });
   }
 
-  updateReminder(id: number, changes: { due_on?: string; done?: boolean }): boolean {
-    const { changes: count } = this.db
-      .prepare('UPDATE reminders SET due_on = COALESCE(?, due_on), done = COALESCE(?, done) WHERE id = ?')
-      .run(changes.due_on ?? null, changes.done === undefined ? null : Number(changes.done), id);
-    return count > 0;
+  updateReminder(id: number, changes: { due_on?: string; done?: boolean }) {
+    // A postponed reminder is emailed again on its new date.
+    return this.affects(
+      `update tracker.reminders set due_on = coalesce($1::date, due_on), done = coalesce($2::boolean, done),
+         emailed_at = case when $1::date is null then emailed_at end where id = $3`,
+      [changes.due_on ?? null, changes.done ?? null, id],
+    );
   }
 
-  removeReminder(id: number): boolean {
-    return this.db.prepare('DELETE FROM reminders WHERE id = ?').run(id).changes > 0;
+  removeReminder(id: number) {
+    return this.affects('delete from tracker.reminders where id = $1', [id]);
   }
 
-  reminderForCalendar(id: number) {
-    return this.db
-      .prepare(`SELECT r.id, r.due_on, r.note, a.company, a.role, a.contact FROM reminders r
-                JOIN applications a ON a.id = r.application_id WHERE r.id = ?`)
-      .get(id) as { id: number; due_on: string; note: string; company: string; role: string; contact: string } | undefined;
+  private writeCv(tx: Tx, name: string, text: string) {
+    return tx.query(
+      `insert into tracker.cvs (name, text, updated_on) values ($1, $2, $3)
+       on conflict (user_id) do update set name = excluded.name, text = excluded.text, updated_on = excluded.updated_on`,
+      [name, text, this.today],
+    );
   }
 
   saveCv(name: string, text: string) {
-    this.db
-      .prepare('INSERT OR REPLACE INTO cv (id, name, text, updated_on) VALUES (1, ?, ?, ?)')
-      .run(name, text, today());
+    return this.run((tx) => this.writeCv(tx, name, text));
+  }
+
+  removeCv() {
+    return this.affects('delete from tracker.cvs where user_id = $1', [this.user.id]);
+  }
+
+  setEmailReminders(on: boolean) {
+    return this.run((tx) =>
+      tx.query(
+        `insert into tracker.profiles (user_id, email_reminders) values ($1, $2)
+         on conflict (user_id) do update set email_reminders = excluded.email_reminders`,
+        [this.user.id, on],
+      ),
+    );
+  }
+
+  /** Deletes the sign-in too; the database then removes everything that belongs to it. */
+  deleteAccount() {
+    return this.db.transaction((tx) => tx.query('delete from auth.users where id = $1', [this.user.id]));
   }
 }

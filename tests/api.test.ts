@@ -1,14 +1,21 @@
 import assert from 'node:assert/strict';
-import { createServer, request } from 'node:http';
+import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { createApp } from '../server/app.ts';
-import { Store } from '../server/db.ts';
+import { localDatabase } from '../dev/database.ts';
+import { calendarFile } from '../shared/calendar.ts';
 import { addDays, today } from '../shared/dates.ts';
 
-const store = new Store(':memory:');
-const server = createServer(createApp(store));
+const db = await localDatabase();
+const newUser = async (email: string) =>
+  (await db.transaction((tx) => tx.query<{ id: string }>('insert into auth.users (email, email_confirmed_at) values ($1, now()) returning id', [email]))).rows[0].id;
+const alice = await newUser('alice@example.com');
+const bob = await newUser('bob@example.com');
+// Tokens are checked for real in auth.test.ts; here a token is simply the user's id.
+const server = createServer(createApp(db, async (token) => (/^[0-9a-f-]{36}$/.test(token) ? { id: token, email: 'someone@example.com' } : null)));
 let base = '';
+const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 before(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -16,13 +23,13 @@ before(async () => {
 });
 after(() => {
   server.close();
-  store.close();
+  return db.close();
 });
 
-async function call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
+async function call(method: string, path: string, body?: unknown, user = alice) {
   const res = await fetch(base + path, {
     method,
-    headers: { 'Content-Type': 'application/json', ...headers },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${user}`, 'X-Time-Zone': zone },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   return { status: res.status, body: (await res.json()) as any };
@@ -67,7 +74,7 @@ test('reminders: add, postpone, finish, export', async () => {
   const { id } = find(added.body);
   assert.equal(find((await call('PATCH', `/reminders/${id}`, { due_on: '2027-03-01' })).body).due_on, '2027-03-01');
   assert.equal(find((await call('PATCH', `/reminders/${id}`, { done: true })).body).done, true);
-  const ics = await (await fetch(`${base}/reminders/${id}/calendar.ics`)).text();
+  const ics = calendarFile({ ...find((await call('GET', '/state')).body), company: 'Semi; Co', role: 'Dev', contact: 'Sam' });
   assert.match(ics, /DTSTART;VALUE=DATE:20270301\r\nDTEND;VALUE=DATE:20270302/);
   assert.match(ics, /SUMMARY:Call\\, then email: Dev at Semi\\; Co/);
 });
@@ -89,7 +96,7 @@ test('CV text and uploads feed the comparison', async () => {
   const upload = (name: string, data: string) =>
     fetch(`${base}/cv/upload`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(name) },
+      headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(name), Authorization: `Bearer ${alice}` },
       body: data,
     });
   const ok = await upload('résumé.txt', 'Front-end developer with five years of React experience.');
@@ -100,15 +107,76 @@ test('CV text and uploads feed the comparison', async () => {
   assert.equal((await upload('cv.pdf', 'not really a pdf, just some text in here')).status, 400);
 });
 
-test('refuses other websites and unknown hosts', async () => {
-  assert.equal((await call('POST', '/applications', { company: 'x', role: 'x' }, { Origin: 'https://evil.example' })).status, 403);
-  const status = await new Promise<number>((resolve, reject) => {
-    request(`${base}/state`, { headers: { Host: 'evil.example' } }, (res) => {
-      res.resume();
-      resolve(res.statusCode!);
-    }).on('error', reject).end();
-  });
-  assert.equal(status, 403);
+test('people can never see or change each other’s data', async () => {
+  const { body } = await call('POST', '/applications', { company: 'Secret', role: 'Spy', follow_up_on: today() });
+  await call('PUT', '/cv', { text: 'A private CV that only Alice should ever be able to read.' });
+  const mine = body.state.applications[0];
+
+  const theirs = (await call('GET', '/state', undefined, bob)).body;
+  assert.deepEqual([theirs.applications, theirs.cv], [[], null]);
+  for (const [method, path, data] of [
+    ['PATCH', `/applications/${mine.id}`, { company: 'Hacked' }],
+    ['PATCH', `/applications/${mine.id}`, { status: 'rejected' }],
+    ['DELETE', `/applications/${mine.id}`],
+    ['POST', `/applications/${mine.id}/reminders`, { due_on: today() }],
+    ['PATCH', `/reminders/${mine.reminders[0].id}`, { done: true }],
+    ['DELETE', `/reminders/${mine.reminders[0].id}`],
+    ['PATCH', `/events/${mine.events[0].id}`, { date: addDays(today(), -3) }],
+    ['DELETE', '/cv'],
+  ] as const) {
+    assert.equal((await call(method, path, data, bob)).status, 404, `${method} ${path}`);
+  }
+  const after = (await call('GET', '/state')).body;
+  assert.deepEqual(after.applications.find((a: any) => a.id === mine.id), { ...mine, match: null });
+  assert.match(after.cv.text, /private CV/);
+});
+
+test('the database itself blocks access across users', async () => {
+  const { asUser } = await import('../server/database.ts');
+  const { rows } = await db.transaction((tx) => tx.query<{ id: number }>('select id from tracker.applications where user_id = $1 limit 1', [alice]));
+  const seen = await asUser(db, bob, (tx) => tx.query('select 1 from tracker.applications'));
+  assert.equal(seen.rows.length, 0);
+  // Naming another owner, or attaching to their application, is refused outright.
+  await assert.rejects(asUser(db, bob, (tx) => tx.query("insert into tracker.applications (user_id, company, role, status) values ($1, 'x', 'x', 'saved')", [alice])), /row-level security/);
+  await assert.rejects(asUser(db, bob, (tx) => tx.query("insert into tracker.reminders (application_id, due_on, note) values ($1, '2027-01-01', 'x')", [rows[0].id])), /foreign key/);
+  await assert.rejects(db.transaction(async (tx) => { await tx.query('set local role anon'); await tx.query('select 1 from tracker.cvs'); }), /permission denied/);
+});
+
+test('signed-out requests are refused', async () => {
+  for (const headers of [{}, { Authorization: 'Bearer nonsense' }] as Record<string, string>[]) {
+    assert.equal((await fetch(`${base}/state`, { headers })).status, 401);
+    assert.equal((await fetch(`${base}/account`, { method: 'DELETE', headers })).status, 401);
+  }
+});
+
+test('downloaded data can be imported by another account, whole or not at all', async () => {
+  const { applications, cv } = (await call('GET', '/state')).body;
+  const carol = await newUser('carol@example.com');
+  const file = { applications: applications.toReversed(), cv };
+  const { status, body } = await call('POST', '/import', file, carol);
+  assert.equal(status, 200);
+  const plain = (list: any[]) => list.map(({ company, status, events, reminders }) => [
+    company, status, events.map((e: any) => [e.status, e.date]), reminders.map((r: any) => [r.due_on, r.note, r.done]),
+  ]);
+  assert.deepEqual(plain(body.applications), plain(applications));
+
+  const bad = { applications: [applications[0], { ...applications[0], url: 'javascript:alert(1)' }], cv: null };
+  assert.equal((await call('POST', '/import', bad, carol)).status, 400);
+  assert.equal((await call('POST', '/import', { hello: 1 }, carol)).status, 400);
+  assert.equal((await call('GET', '/state', undefined, carol)).body.applications.length, applications.length);
+});
+
+test('deleting an account removes everything it owned, and nothing else', async () => {
+  const dave = await newUser('dave@example.com');
+  await call('POST', '/applications', { company: 'x', role: 'x', follow_up_on: today() }, dave);
+  await call('PUT', '/cv', { text: 'Dave has a CV that is certainly longer than forty characters.' }, dave);
+  const before = (await call('GET', '/state')).body.applications.length;
+  assert.equal((await call('DELETE', '/account', undefined, dave)).status, 200);
+  for (const table of ['profiles', 'applications', 'events', 'reminders', 'cvs']) {
+    const { rows } = await db.transaction((tx) => tx.query(`select 1 from tracker.${table} where user_id = $1`, [dave]));
+    assert.equal(rows.length, 0, table);
+  }
+  assert.equal((await call('GET', '/state')).body.applications.length, before);
 });
 
 test('status dates can be corrected, but stay in order', async () => {
