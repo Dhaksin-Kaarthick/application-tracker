@@ -11,7 +11,8 @@
     "build": "tsc && vite build",
     "test": "node --test tests/*.test.ts",
     "typecheck": "tsc",
-    "export-personal": "node tools/export-personal.ts"
+    "export-personal": "node tools/export-personal.ts",
+    "check-email": "node tools/check-email.ts"
   },
   "dependencies": {
     "@fontsource-variable/schibsted-grotesk": "^6.0.0",
