@@ -42,7 +42,7 @@ export function BotCheck({ siteKey, onToken }: { siteKey: string; onToken: (toke
         id = turnstile.render(box.current, {
           sitekey: siteKey,
           size: 'flexible',
-          theme: 'light',
+          theme: 'dark',
           callback: (token: string) => onToken(token),
           'expired-callback': () => onToken(null),
           'error-callback': () => {

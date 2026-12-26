@@ -61,4 +61,4 @@ To see the reminder emails without sending them:
 An earlier single-user version that runs entirely on your own computer is tagged `personal-v1`.
 
 ## Credits
-The flipping board and stacking cards are from [React Bits](https://reactbits.dev) by David Haz, used under [their licence](src/react-bits/LICENSE.md). Built with help from [Claude Code](https://claude.com/claude-code).
+The flipping board, stacking cards and glowing border are from [React Bits](https://reactbits.dev) by David Haz, used under [their licence](src/react-bits/LICENSE.md). Built with help from [Claude Code](https://claude.com/claude-code).

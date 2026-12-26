@@ -1,8 +1,8 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { MotionToggle, useMotion } from './Backdrop.tsx';
 import './auth.css';
 import { BOT_CHECK_KEY, BotCheck } from './BotCheck.tsx';
-import SplitFlapText from './react-bits/SplitFlapText.tsx';
+import BorderGlow from './react-bits/BorderGlow.tsx';
 import { authMessage, supabase } from './session.ts';
 
 type Mode = 'in' | 'up' | 'forgot';
@@ -25,29 +25,43 @@ export function Wordmark() {
   return <a className="wordmark" href="#/"><i aria-hidden="true" />Application tracker</a>;
 }
 
-/** Brand on the left, form on the right. On a phone the brand shrinks to a strip above the form. */
-function Card({ children }: { children: ReactNode }) {
+/** True for one sweep of light round the card, every few seconds. */
+function useSweep(): boolean {
   const moving = useMotion();
-  const stages = ['APPLIED', 'FOLLOW UP', 'INTERVIEW', 'OFFER'];
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    if (!moving) return;
+    // The sweep takes four seconds. Switching off first lets it start again.
+    const timer = setInterval(() => {
+      setOn(false);
+      requestAnimationFrame(() => setOn(true));
+    }, 6500);
+    return () => clearInterval(timer);
+  }, [moving]);
+  return moving && on;
+}
+
+function Card({ children }: { children: ReactNode }) {
+  const sweep = useSweep();
   return (
-    <div className="auth">
-      <aside className="auth-brand">
-        <Wordmark />
-        <div>
-          <p className="auth-line">From applied to offer, without losing track.</p>
-          <div className="board" aria-hidden="true">
-            <SplitFlapText
-              words={moving ? stages : ['OFFER']} padTo={9} cycleDelay={2600} flipsPerChar={5} flipDuration={0.09} stagger={0.05}
-              fontSize="var(--flap)" gap="0.14em" tileRadius="0.14em" tileColor="#2a1b45" textColor="#ffc24b"
-            />
-          </div>
-        </div>
-      </aside>
-      <main className="auth-form">
-        <div>{children}</div>
-        <LegalLinks />
-      </main>
-    </div>
+    <main className="gate">
+      <Wordmark />
+      <div data-tilt>
+        <BorderGlow
+          animated={sweep}
+          backgroundColor="#1b1030"
+          borderRadius={26}
+          glowRadius={48}
+          glowIntensity={1.4}
+          glowColor="255 95 80"
+          colors={['#7f9bff', '#ffc24b', '#4fd6a0']}
+          fillOpacity={0.45}
+        >
+          <div className="gate-card auth-form">{children}</div>
+        </BorderGlow>
+      </div>
+      <LegalLinks />
+    </main>
   );
 }
 
