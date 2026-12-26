@@ -61,6 +61,12 @@ export function SignIn() {
             : `If ${sentTo} has an account, a link to set a new password is on its way.`}
         </p>
         <p className="quiet">It can take a few minutes. Look in your spam folder too.</p>
+        {mode === 'up' && (
+          <p>
+            Used this address before, even with Google? Then no email is sent. Sign in with Google, or choose “Forgot password?” to
+            set a password.
+          </p>
+        )}
         <button onClick={() => change('in')}>Back to sign in</button>
       </Card>
     );
