@@ -16,10 +16,6 @@
   transform: rotateX(13deg); transform-origin: 50% 0;
 }
 .board-row { display: flex; justify-content: space-between; gap: 1em; }
-/* Only a tile that's turning needs its own 3D layers. Keeping them on all 112 made the page crawl. */
-.board .split-flap-text__tile:not(.is-flipping) { perspective: none; transform-style: flat; isolation: auto; }
-.board .split-flap-text__half { backface-visibility: visible; }
-.board .split-flap-text__char { text-shadow: none; }
 .board figcaption { position: relative; z-index: 1; margin-top: 1rem; text-align: center; font-size: 0.9375rem; }
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-motion='off']) .board-face { transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }

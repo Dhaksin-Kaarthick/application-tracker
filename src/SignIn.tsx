@@ -1,7 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { MotionToggle, useMotion } from './Backdrop.tsx';
+import './auth.css';
 import { BOT_CHECK_KEY, BotCheck } from './BotCheck.tsx';
-import BorderGlow from './react-bits/BorderGlow.tsx';
+import SplitFlapText from './react-bits/SplitFlapText.tsx';
 import { authMessage, supabase } from './session.ts';
 
 type Mode = 'in' | 'up' | 'forgot';
@@ -24,26 +25,29 @@ export function Wordmark() {
   return <a className="wordmark" href="#/"><i aria-hidden="true" />Application tracker</a>;
 }
 
+/** Brand on the left, form on the right. On a phone the brand shrinks to a strip above the form. */
 function Card({ children }: { children: ReactNode }) {
   const moving = useMotion();
+  const stages = ['APPLIED', 'FOLLOW UP', 'INTERVIEW', 'OFFER'];
   return (
-    <main className="gate">
-      <Wordmark />
-      <div data-tilt>
-        <BorderGlow
-          animated={moving}
-          backgroundColor="#1d1133"
-          borderRadius={24}
-          glowRadius={36}
-          glowColor="255 90 78"
-          colors={['#7f9bff', '#ffc24b', '#4fd6a0']}
-          fillOpacity={0.35}
-        >
-          <div className="gate-card">{children}</div>
-        </BorderGlow>
-      </div>
-      <LegalLinks />
-    </main>
+    <div className="auth">
+      <aside className="auth-brand">
+        <Wordmark />
+        <div>
+          <p className="auth-line">From applied to offer, without losing track.</p>
+          <div className="board" aria-hidden="true">
+            <SplitFlapText
+              words={moving ? stages : ['OFFER']} padTo={9} cycleDelay={2600} flipsPerChar={5} flipDuration={0.09} stagger={0.05}
+              fontSize="var(--flap)" gap="0.14em" tileRadius="0.14em" tileColor="#2a1b45" textColor="#ffc24b"
+            />
+          </div>
+        </div>
+      </aside>
+      <main className="auth-form">
+        <div>{children}</div>
+        <LegalLinks />
+      </main>
+    </div>
   );
 }
 
@@ -59,6 +63,29 @@ export function LegalLinks() {
 
 function Problem({ message }: { message: string | null }) {
   return message && <p className="problem" role="alert">{message}</p>;
+}
+
+function PasswordField({ label, hint, isNew = false, autoFocus }: { label: string; hint?: string; isNew?: boolean; autoFocus?: boolean }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="password">
+      <label>
+        {label}
+        {hint && <span className="hint">{hint}</span>}
+        <input
+          name="password" type={shown ? 'text' : 'password'} required minLength={isNew ? 8 : undefined} maxLength={72} autoFocus={autoFocus}
+          autoComplete={isNew ? 'new-password' : 'current-password'} placeholder={isNew ? 'Choose a password' : 'Enter your password'}
+        />
+      </label>
+      <button type="button" className="link" aria-label={shown ? 'Hide password' : 'Show password'} onClick={() => setShown(!shown)}>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+          <circle cx="12" cy="12" r="3" />
+          {shown && <path d="M4 20 20 4" />}
+        </svg>
+      </button>
+    </div>
+  );
 }
 
 export function SignIn({ initial = 'in' }: { initial?: Mode }) {
@@ -129,25 +156,24 @@ export function SignIn({ initial = 'in' }: { initial?: Mode }) {
   return (
     <Card>
       <h1>{mode === 'in' ? 'Welcome back' : mode === 'up' ? 'Create your account' : 'Set a new password'}</h1>
-      {mode === 'forgot' && <p>Enter your email and we’ll send you a link.</p>}
+      {mode === 'in' && <p className="quiet">Your applications are where you left them.</p>}
+      {mode === 'up' && <p className="quiet">It’s free and takes about a minute.</p>}
+      {mode === 'forgot' && <p className="quiet">Enter your email and we’ll send you a link.</p>}
       {mode !== 'forgot' && (
         <>
-          <button className="google" onClick={google}><GoogleLogo />Continue with Google</button>
-          <p className="or">or use your email</p>
+          <button className="google" onClick={google}><GoogleLogo /><span>Continue with Google</span></button>
+          <p className="or">or</p>
         </>
       )}
       <form className="form" onSubmit={submit}>
-        <label>Email<input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
-        {mode !== 'forgot' && (
-          <label>
-            Password
-            {mode === 'up' && <span className="hint">At least 8 characters.</span>}
-            <input
-              name="password" type="password" required minLength={mode === 'up' ? 8 : undefined} maxLength={72}
-              autoComplete={mode === 'up' ? 'new-password' : 'current-password'}
-            />
-          </label>
+        <label>Email<input name="email" type="email" autoComplete="email" placeholder="name@example.com" required maxLength={254} /></label>
+        {mode === 'in' && (
+          <div>
+            <PasswordField key="in" label="Password" />
+            <button type="button" className="link forgot" onClick={() => change('forgot')}>Forgot password?</button>
+          </div>
         )}
+        {mode === 'up' && <PasswordField key="up" label="Password" hint="At least 8 characters." isNew />}
         {BOT_CHECK_KEY && <BotCheck key={attempt} siteKey={BOT_CHECK_KEY} onToken={setCaptchaToken} />}
         <Problem message={problem} />
         {mode === 'up' && (
@@ -160,11 +186,10 @@ export function SignIn({ initial = 'in' }: { initial?: Mode }) {
           {mode === 'in' ? 'Sign in' : mode === 'up' ? 'Create account' : 'Send link'}
         </button>
       </form>
-      <div className="switch">
-        {mode !== 'in' && <button className="link" onClick={() => change('in')}>Sign in instead</button>}
-        {mode === 'in' && <button className="link" onClick={() => change('up')}>Create an account</button>}
-        {mode === 'in' && <button className="link" onClick={() => change('forgot')}>Forgot password?</button>}
-      </div>
+      <p className="switch">
+        {mode === 'in' ? 'New here? ' : mode === 'up' ? 'Already have an account? ' : 'Remembered it? '}
+        <button className="link" onClick={() => change(mode === 'in' ? 'up' : 'in')}>{mode === 'in' ? 'Create an account' : 'Sign in'}</button>
+      </p>
     </Card>
   );
 }
@@ -186,11 +211,7 @@ export function NewPassword({ onDone }: { onDone: () => void }) {
     <Card>
       <h1>Set a new password</h1>
       <form className="form" onSubmit={submit}>
-        <label>
-          New password
-          <span className="hint">At least 8 characters.</span>
-          <input name="password" type="password" autoComplete="new-password" required minLength={8} maxLength={72} autoFocus />
-        </label>
+        <PasswordField label="New password" hint="At least 8 characters." isNew autoFocus />
         <Problem message={problem} />
         <button className="primary" disabled={busy}>Save password</button>
       </form>
