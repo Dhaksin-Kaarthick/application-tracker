@@ -44,6 +44,21 @@ function Fit({ match }: { match: Match }) {
   );
 }
 
+function GoogleCalendarLogo() {
+  return (
+    <svg viewBox="0 0 200 200" width="20" height="20" aria-hidden="true">
+      <path fill="#fff" d="M47.4 47.4h105.2v105.2H47.4z" />
+      <path fill="#4285f4" d="M15.8 0A15.8 15.8 0 0 0 0 15.8v136.8h47.4V47.4h105.2V0z" />
+      <path fill="#1967d2" d="M152.6 0v47.4H200V15.8A15.8 15.8 0 0 0 184.2 0z" />
+      <path fill="#fbbc04" d="M152.6 47.4H200v105.2h-47.4z" />
+      <path fill="#34a853" d="M47.4 152.6h105.2V200H47.4z" />
+      <path fill="#188038" d="M0 152.6v31.6A15.8 15.8 0 0 0 15.8 200h31.6v-47.4z" />
+      <path fill="#ea4335" d="M152.6 200l47.4-47.4h-47.4z" />
+      <path fill="none" stroke="#4285f4" strokeWidth="11" strokeLinejoin="round" strokeLinecap="round" d="M69 82c3-7 9-10 15-10 9 0 15 5 15 13s-6 13-14 13c9 0 16 5 16 14s-7 15-17 15c-8 0-14-4-17-11M116 84l14-10v53" />
+    </svg>
+  );
+}
+
 function Reminders({ app, run }: { app: Application; run: Run }) {
   const add = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -64,25 +79,28 @@ function Reminders({ app, run }: { app: Application; run: Run }) {
               <input type="checkbox" checked={r.done} onChange={(e) => run(api.updateReminder(r.id, { done: e.target.checked }))} />
               <span>{r.done ? `${r.note}, due ${shortDate(r.due_on)}` : dueText(r)}</span>
             </label>
-            {!r.done && (
-              <>
-                <a
-                  target="_blank"
-                  rel="noreferrer"
-                  href={googleCalendarUrl(
-                    { ...app, ...r },
-                    `${window.location.origin}/#/application/${app.id}`,
-                    Intl.DateTimeFormat().resolvedOptions().timeZone,
-                  )}
-                >
-                  Add to Google Calendar
-                </a>
-                <button className="link" onClick={() => download('follow-up.ics', 'text/calendar', calendarFile({ ...app, ...r }))}>
-                  Other calendar
-                </button>
-              </>
-            )}
-            <button className="link" aria-label={`Delete reminder: ${r.note}`} onClick={() => run(api.deleteReminder(r.id))}>Delete</button>
+            <div className="reminder-actions">
+              {!r.done && (
+                <>
+                  <a
+                    className="button calendar"
+                    target="_blank"
+                    rel="noreferrer"
+                    href={googleCalendarUrl(
+                      { ...app, ...r },
+                      `${window.location.origin}/#/application/${app.id}`,
+                      Intl.DateTimeFormat().resolvedOptions().timeZone,
+                    )}
+                  >
+                    <GoogleCalendarLogo />Add to Google Calendar
+                  </a>
+                  <button className="link" onClick={() => download('follow-up.ics', 'text/calendar', calendarFile({ ...app, ...r }))}>
+                    Other calendar
+                  </button>
+                </>
+              )}
+              <button className="link" aria-label={`Delete reminder: ${r.note}`} onClick={() => run(api.deleteReminder(r.id))}>Delete</button>
+            </div>
           </li>
         ))}
       </ul>

@@ -204,10 +204,11 @@ summary { cursor: pointer; font-weight: 600; }
 .prose { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 0.75rem; }
 .reminders li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
 .reminders label { display: flex; gap: 0.6rem; align-items: center; flex: 1 1 100%; }
-/* The links sit under the text, lined up with it */
-.reminders label + * { margin-left: 2rem; }
-.reminders li > :last-child:not(label + *) { margin-left: auto; }
-.reminders a, .reminders .link { font-size: 0.9375rem; }
+.reminder-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.1rem; width: 100%; padding: 0.35rem 0 0.4rem 1.9rem; }
+.reminder-actions > * { font-size: 0.9375rem; }
+.reminder-actions > :last-child { margin-left: auto; }
+.button.calendar { display: inline-flex; align-items: center; gap: 0.55rem; }
+.button.calendar svg { flex: none; border-radius: 3px; }
 .done label > span { text-decoration: line-through; color: var(--muted); }
 .add-reminder { display: grid; grid-template-columns: 1fr 10rem auto; gap: 0.75rem; align-items: end; margin-top: 1rem; }
 .add-reminder label { font-weight: 600; font-size: 0.9375rem; }
