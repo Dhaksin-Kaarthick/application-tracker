@@ -1,0 +1,69 @@
+.landing { max-width: 76rem; margin-inline: auto; padding-inline: 1.5rem; }
+.landing main { max-width: none; padding: 0; }
+.landing-nav { display: flex; justify-content: space-between; align-items: center; padding-block: 1.5rem; }
+
+.hero { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 1.4rem; padding-block: clamp(1.5rem, 6vh, 5rem) 5rem; }
+.hero h1 { font-size: clamp(2.1rem, 1.1rem + 4.6vw, 4.4rem); line-height: 1.08; letter-spacing: -0.045em; max-width: 15ch; }
+.hero > p { font-size: 1.25rem; max-width: 34rem; }
+.landing .big { font-size: 1.0625rem; padding: 0.8rem 1.4rem; }
+
+/* The status board: the one loud thing on the page */
+.board { --flap: clamp(0.95rem, 2.35vw, 2.15rem); width: 100%; margin: clamp(1.25rem, 4vh, 3rem) 0 0; perspective: 1600px; }
+.board-face {
+  display: grid; gap: 0.7em; padding: clamp(1rem, 2.6vw, 2.25rem); font-size: var(--flap);
+  background: linear-gradient(#170c29, #0e0619); border: 1px solid rgb(255 255 255 / 0.12); border-radius: 22px;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.14) inset, 0 50px 90px -30px rgb(0 0 0 / 0.8);
+  transform: rotateX(13deg); transform-origin: 50% 0;
+}
+.board-row { display: flex; justify-content: space-between; gap: 1em; }
+/* Only a tile that's turning needs its own 3D layers. Keeping them on all 112 made the page crawl. */
+.board .split-flap-text__tile:not(.is-flipping) { perspective: none; transform-style: flat; isolation: auto; }
+.board .split-flap-text__half { backface-visibility: visible; }
+.board .split-flap-text__char { text-shadow: none; }
+.board figcaption { position: relative; z-index: 1; margin-top: 1rem; text-align: center; font-size: 0.9375rem; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='off']) .board-face { transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  html:not([data-motion='off']) .board:hover .board-face { transform: rotateX(4deg); }
+}
+
+.features { padding-block: 3rem 2rem; }
+.scroll-stack-card.feature {
+  height: auto; min-height: 25rem; display: grid; grid-template-columns: 1fr 1.15fr; gap: 3rem; align-items: center; padding: 3rem;
+  color: var(--ink); border-radius: 28px;
+  background: radial-gradient(circle 22rem at var(--light-x, 80%) var(--light-y, 0%), rgb(150 110 255 / 0.28), transparent), #21133a;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12), 0 -14px 40px -14px rgb(0 0 0 / 0.6);
+}
+.feature h2 { font-size: clamp(1.35rem, 1rem + 1.4vw, 2rem); line-height: 1.2; letter-spacing: -0.03em; margin-bottom: 1rem; }
+.feature p { font-size: 1.125rem; }
+.feature-picture { background: rgb(10 4 20 / 0.55); border: 1px solid rgb(255 255 255 / 0.1); border-radius: 18px; padding: 1.75rem; }
+
+.mini-timeline { display: grid; gap: 1.5rem; background: linear-gradient(var(--ink), var(--ink)) 82% 0 / 2px 100% no-repeat; padding-block: 0.75rem; }
+.mini-timeline div { position: relative; height: 14px; border-radius: 7px; background: var(--lane); }
+.mini-timeline .segment { position: absolute; top: 0; margin-top: 0; }
+.mini-mail { display: grid; gap: 1rem; }
+.mini-mail p, .mini-match p { font-size: 1rem; }
+.mini-mail strong { font-size: 1.125rem; }
+.mini-mail p { border-top: 1px solid var(--line); padding-top: 1rem; }
+.mini-match .skills { margin-block: 0.75rem 0; }
+.lacking { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.lacking strong { display: block; font-weight: 500; font-size: 0.9375rem; padding: 0.15rem 0.6rem; border-radius: 6px; border: 1px dashed var(--late); color: var(--late); }
+.mini-choices { display: grid; gap: 0.75rem; }
+.mini-choices li { padding: 0.8rem 1.1rem; border-radius: 10px; background: rgb(255 255 255 / 0.08); font-weight: 600; }
+
+.closing { display: grid; justify-items: center; gap: 1.25rem; text-align: center; padding-block: 7rem 8rem; }
+.closing h2 { font-size: clamp(1.6rem, 1rem + 2.6vw, 3rem); line-height: 1.15; letter-spacing: -0.035em; max-width: 18ch; }
+.closing p { font-size: 1.125rem; }
+.landing > .legal-links { padding-block: 1.5rem 2.5rem; flex-wrap: wrap; }
+
+@media (max-width: 52rem) {
+  .landing { padding-inline: 1rem; }
+  .board .flap-role { display: none; }
+  .board { --flap: clamp(0.95rem, 4.3vw, 1.9rem); }
+  .board-row { gap: 0.5em; }
+  .landing .scroll-stack__inner { padding-inline: 0; }
+  .board .split-flap-text__tile::before { opacity: 0.45; }
+  .scroll-stack-card.feature { grid-template-columns: 1fr; gap: 1.5rem; padding: 1.5rem; min-height: 27rem; align-content: start; }
+  .feature p { font-size: 1rem; }
+  .feature-picture { padding: 1.25rem; }
+  .mini-timeline { gap: 1rem; }
+}

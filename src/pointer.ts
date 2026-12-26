@@ -17,7 +17,7 @@ export function trackPointer() {
     requestAnimationFrame(() => {
       queued = false;
       const target = last.target instanceof Element ? last.target : null;
-      const panel = target?.closest<HTMLElement>('.panel, .due, .timeline, .topbar');
+      const panel = target?.closest<HTMLElement>('[data-tilt], .panel, .due, .timeline, .topbar, .feature');
       if (panel !== tilted) level();
       if (!panel) return;
       const box = panel.getBoundingClientRect();

@@ -13,7 +13,7 @@ function setMotion(on: boolean) {
   localStorage.setItem(KEY, on ? 'on' : 'off');
   for (const tell of listeners) tell();
 }
-const useMotion = () =>
+export const useMotion = () =>
   useSyncExternalStore((tell) => {
     listeners.add(tell);
     reduced.addEventListener('change', tell);

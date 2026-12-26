@@ -3,8 +3,8 @@ import {
   Scene, WebGLRenderer,
 } from 'three';
 
-const SKY = '#e8ebf5';
-const STAGES = { saved: '#c9bdf0', applied: '#8fa8fb', interview: '#ffd07f', offer: '#8fdcb9' };
+const SKY = '#140a22';
+const STAGES = { saved: '#7d63d1', applied: '#3f62e8', interview: '#d9921a', offer: '#1f9d68' };
 type Stage = keyof typeof STAGES;
 
 // Each lane is someone's application moving through time: bars of different stages, end to end.
@@ -34,13 +34,16 @@ export function startScene(canvas: HTMLCanvasElement, onSlow: () => void): Scene
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   const scene = new Scene();
   scene.background = new Color(SKY);
-  scene.fog = new Fog(SKY, 24, 52);
+  scene.fog = new Fog(SKY, 22, 46);
   const camera = new PerspectiveCamera(34, 1, 1, 90);
 
-  scene.add(new HemisphereLight('#ffffff', '#b9bfe8', 2.1), new AmbientLight('#ffffff', 0.55));
-  const sun = new DirectionalLight('#ffffff', 1.05);
-  sun.position.set(-8, 14, 16);
-  scene.add(sun);
+  // A key light from above, and a violet rim from below so the undersides glow instead of going black.
+  scene.add(new HemisphereLight('#dcd2ff', '#2a1250', 1.1), new AmbientLight('#ffffff', 0.25));
+  const key = new DirectionalLight('#ffffff', 2.6);
+  key.position.set(-10, 16, 10);
+  const rim = new DirectionalLight('#a06bff', 1.6);
+  rim.position.set(12, -14, 4);
+  scene.add(key, rim);
 
   const world = new Group();
   world.rotation.set(0.1, -0.34, 0.25);
@@ -48,7 +51,7 @@ export function startScene(canvas: HTMLCanvasElement, onSlow: () => void): Scene
 
   const materials = Object.fromEntries(
     Object.entries(STAGES).map(([stage, color]) => [
-      stage, new MeshStandardMaterial({ color, roughness: 0.62 }),
+      stage, new MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.1 }),
     ]),
   ) as Record<Stage, MeshStandardMaterial>;
   const geometries = new Map<number, CapsuleGeometry>();

@@ -1,16 +1,35 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { MotionToggle } from './Backdrop.tsx';
+import { MotionToggle, useMotion } from './Backdrop.tsx';
 import { BOT_CHECK_KEY, BotCheck } from './BotCheck.tsx';
+import BorderGlow from './react-bits/BorderGlow.tsx';
 import { authMessage, supabase } from './session.ts';
 
 type Mode = 'in' | 'up' | 'forgot';
 
 const home = () => `${window.location.origin}/`;
 
+export function Wordmark() {
+  return <a className="wordmark" href="#/"><i aria-hidden="true" />Application tracker</a>;
+}
+
 function Card({ children }: { children: ReactNode }) {
+  const moving = useMotion();
   return (
     <main className="gate">
-      <div className="panel" data-tilt>{children}</div>
+      <Wordmark />
+      <div data-tilt>
+        <BorderGlow
+          animated={moving}
+          backgroundColor="#1d1133"
+          borderRadius={24}
+          glowRadius={36}
+          glowColor="255 90 78"
+          colors={['#7f9bff', '#ffc24b', '#4fd6a0']}
+          fillOpacity={0.35}
+        >
+          <div className="gate-card">{children}</div>
+        </BorderGlow>
+      </div>
       <LegalLinks />
     </main>
   );
@@ -30,8 +49,8 @@ function Problem({ message }: { message: string | null }) {
   return message && <p className="problem" role="alert">{message}</p>;
 }
 
-export function SignIn() {
-  const [mode, setMode] = useState<Mode>('in');
+export function SignIn({ initial = 'in' }: { initial?: Mode }) {
+  const [mode, setMode] = useState<Mode>(initial);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(() => {
     // Sign-in links that fail come back with the reason in the address.
@@ -97,8 +116,7 @@ export function SignIn() {
 
   return (
     <Card>
-      <h1>{mode === 'in' ? 'Know where every job application stands' : mode === 'up' ? 'Create your account' : 'Set a new password'}</h1>
-      {mode === 'in' && <p>Track each application, get reminded to follow up, and see how your CV fits the job.</p>}
+      <h1>{mode === 'in' ? 'Welcome back' : mode === 'up' ? 'Create your account' : 'Set a new password'}</h1>
       {mode === 'forgot' && <p>Enter your email and we’ll send you a link.</p>}
       {mode !== 'forgot' && (
         <>

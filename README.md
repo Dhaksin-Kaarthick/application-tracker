@@ -2,6 +2,8 @@
 
 Applicants lose track of where they applied and when to follow up. This web app shows every application on one timeline, emails a reminder when a follow-up is due, and compares your CV with each job description.
 
+![The landing page, with a flipping status board of example applications](docs/landing.jpg)
+
 ![Seven applications on a shared timeline, with two follow-ups due at the top](docs/timeline.jpg)
 
 **Status:** the hosted version works and is being prepared for launch; see the [launch plan](LAUNCH_PLAN.md).
@@ -58,4 +60,5 @@ To see the reminder emails without sending them:
 
 An earlier single-user version that runs entirely on your own computer is tagged `personal-v1`.
 
-Built with help from [Claude Code](https://claude.com/claude-code).
+## Credits
+The flipping board, stacking cards and glowing border are from [React Bits](https://reactbits.dev) by David Haz, used under [their licence](src/react-bits/LICENSE.md). Built with help from [Claude Code](https://claude.com/claude-code).

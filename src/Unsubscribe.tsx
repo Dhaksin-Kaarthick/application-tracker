@@ -11,7 +11,7 @@ export function Unsubscribe({ token }: { token: string }) {
     );
   return (
     <main className="gate">
-      <div className="panel">
+      <div className="panel gate-card">
         <h1>Stop reminder emails?</h1>
         {message ? <p role="status">{message}</p> : <p>Your reminders will still show in the tracker.</p>}
         <div className="actions">

@@ -6,6 +6,11 @@ import { plural } from './format.ts';
 import { LegalLinks } from './SignIn.tsx';
 import { supabase } from './session.ts';
 
+async function signOut() {
+  await supabase.auth.signOut({ scope: 'local' });
+  window.location.hash = '/';
+}
+
 export function Settings({ state, run }: { state: AppState; run: Run }) {
   const { settings, applications, cv } = state;
   const [imported, setImported] = useState(false);
@@ -32,7 +37,7 @@ export function Settings({ state, run }: { state: AppState; run: Run }) {
       done = true;
       return state;
     }));
-    if (done) await supabase.auth.signOut({ scope: 'local' });
+    if (done) await signOut();
   };
 
   return (
@@ -47,7 +52,7 @@ export function Settings({ state, run }: { state: AppState; run: Run }) {
       </section>
       <section className="panel">
         <h2>Your data</h2>
-        <p>You have {plural(applications.length, 'application')}{cv && ' and a CV'} saved. Only you can see them.</p>
+        <p>You have {plural(applications.length, 'application')}{cv && ' and a CV'} saved. Other users can’t see them.</p>
         <div className="actions"><button onClick={save}>Download my data</button></div>
         <label className="upload">
           Import data
@@ -60,7 +65,7 @@ export function Settings({ state, run }: { state: AppState; run: Run }) {
         <h2>Account</h2>
         <p>Signed in as {settings.email}.</p>
         <div className="actions">
-          <button onClick={() => supabase.auth.signOut({ scope: 'local' })}>Sign out</button>
+          <button onClick={signOut}>Sign out</button>
           {!confirming && <button className="danger" onClick={() => setConfirming(true)}>Delete account</button>}
         </div>
         {confirming && (

@@ -26,7 +26,7 @@ export function CvPage({ cv, run }: { cv: Cv | null; run: Run }) {
   return (
     <div className="narrow">
       <h1>Your CV</h1>
-      <p>Every job description you add is compared with this CV. Only you can see it.</p>
+      <p>Every job description you add is compared with this CV. Other users can’t see it.</p>
       {cv && (
         <section className="panel">
           <h2>{cv.name}</h2>
