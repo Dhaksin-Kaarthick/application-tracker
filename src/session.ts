@@ -19,6 +19,7 @@ export function authMessage(error: { code?: string; message: string }): string {
     case 'over_request_rate_limit':
       return 'Too many attempts. Wait a few minutes, then try again.';
     default:
+      if (/error sending .*email/i.test(error.message)) return 'The email couldn’t be sent. Try again later, or continue with Google.';
       return error.message || 'Sign-in isn’t working right now. Try again in a minute.';
   }
 }
