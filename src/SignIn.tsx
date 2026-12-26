@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
+import { BOT_CHECK_KEY, BotCheck } from './BotCheck.tsx';
 import { authMessage, supabase } from './session.ts';
 
 type Mode = 'in' | 'up' | 'forgot';
@@ -6,7 +7,21 @@ type Mode = 'in' | 'up' | 'forgot';
 const home = () => `${window.location.origin}/`;
 
 function Card({ children }: { children: ReactNode }) {
-  return <main className="gate"><div className="panel">{children}</div></main>;
+  return (
+    <main className="gate">
+      <div className="panel">{children}</div>
+      <LegalLinks />
+    </main>
+  );
+}
+
+export function LegalLinks() {
+  return (
+    <p className="legal-links">
+      <a href="/privacy.html">Privacy policy</a>
+      <a href="/terms.html">Terms</a>
+    </p>
+  );
 }
 
 function Problem({ message }: { message: string | null }) {
@@ -22,6 +37,8 @@ export function SignIn() {
     return params.has('error') ? 'That sign-in link didn’t work. It may have expired. Try again.' : null;
   });
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   const change = (next: Mode) => {
     setMode(next);
@@ -34,13 +51,17 @@ export function SignIn() {
     const form = new FormData(event.currentTarget);
     const email = String(form.get('email')).trim();
     const password = String(form.get('password') ?? '');
+    const captcha = captchaToken ? { captchaToken } : {};
     setBusy(true);
     setProblem(null);
     const { error } =
-      mode === 'in' ? await supabase.auth.signInWithPassword({ email, password })
-      : mode === 'up' ? await supabase.auth.signUp({ email, password, options: { emailRedirectTo: home() } })
-      : await supabase.auth.resetPasswordForEmail(email, { redirectTo: home() });
+      mode === 'in' ? await supabase.auth.signInWithPassword({ email, password, options: captcha })
+      : mode === 'up' ? await supabase.auth.signUp({ email, password, options: { emailRedirectTo: home(), ...captcha } })
+      : await supabase.auth.resetPasswordForEmail(email, { redirectTo: home(), ...captcha });
     setBusy(false);
+    // A token only works once, so get a fresh one for the next try.
+    setCaptchaToken(null);
+    setAttempt((n) => n + 1);
     if (error) setProblem(authMessage(error));
     else if (mode !== 'in') setSentTo(email);
   };
@@ -95,8 +116,15 @@ export function SignIn() {
             />
           </label>
         )}
+        {BOT_CHECK_KEY && <BotCheck key={attempt} siteKey={BOT_CHECK_KEY} onToken={setCaptchaToken} />}
         <Problem message={problem} />
-        <button className="primary" disabled={busy}>
+        {mode === 'up' && (
+          <p className="quiet">
+            By creating an account you agree to the <a href="/terms.html">terms</a>. The <a href="/privacy.html">privacy policy</a> explains
+            how your data is used.
+          </p>
+        )}
+        <button className="primary" disabled={busy || (BOT_CHECK_KEY !== undefined && !captchaToken)}>
           {mode === 'in' ? 'Sign in' : mode === 'up' ? 'Create account' : 'Send link'}
         </button>
       </form>

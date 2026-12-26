@@ -1,3 +1,5 @@
+@import '@fontsource-variable/schibsted-grotesk';
+
 :root {
   --ink: #2a1b3f;
   --muted: #564b69;
@@ -212,6 +214,14 @@ dd { white-space: pre-wrap; overflow-wrap: anywhere; }
 .check .quiet { display: block; }
 .panel > p + .actions { margin-top: 0.75rem; }
 .panel > .actions + .upload, .confirm { margin: 1.5rem 0 0; }
+
+.bot-check { min-height: 65px; }
+.legal-links { display: flex; justify-content: center; gap: 1.5rem; margin-top: 1.25rem; font-size: 0.9375rem; }
+
+/* Privacy policy and terms */
+.document { display: grid; gap: 1rem; margin-top: 1.5rem; padding: 2rem; }
+.document h2 { margin-top: 1rem; }
+.document ul { list-style: disc; padding-left: 1.25rem; display: grid; gap: 0.35rem; }
 
 @media (max-width: 60rem) {
   .columns { grid-template-columns: 1fr; }

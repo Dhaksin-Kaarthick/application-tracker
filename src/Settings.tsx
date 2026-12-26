@@ -3,6 +3,7 @@ import type { AppState } from '../shared/types.ts';
 import { api, type Run } from './api.ts';
 import { download } from './download.ts';
 import { plural } from './format.ts';
+import { LegalLinks } from './SignIn.tsx';
 import { supabase } from './session.ts';
 
 export function Settings({ state, run }: { state: AppState; run: Run }) {
@@ -73,6 +74,7 @@ export function Settings({ state, run }: { state: AppState; run: Run }) {
           </div>
         )}
       </section>
+      <LegalLinks />
     </div>
   );
 }
