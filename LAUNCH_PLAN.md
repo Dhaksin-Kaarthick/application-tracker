@@ -20,8 +20,8 @@
 - [x] Import and download data, delete account
 - [x] Daily reminder email in each person's time zone, with an unsubscribe link
 - [x] Works and tested offline
-- [ ] Create the Supabase project and add the database structure
-- [ ] Turn on Google sign-in and Gmail sending (needs the owner)
+- [x] Supabase project created, database structure added, access rules checked
+- [ ] Turn on Google sign-in and Gmail sending (needs the owner: see [SETUP.md](SETUP.md))
 - [ ] Private GitHub repository, and tests on every change
 - [ ] Put a private test version on Vercel, and test with real sign-in and email
 - [ ] Bot protection on sign-up, and request limits
