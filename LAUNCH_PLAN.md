@@ -25,7 +25,9 @@
 - [x] GitHub repository, with tests on every change
 - [x] Online on Vercel, tested with real Google sign-in, password email and reminder email
 - [x] Bot check built into the sign-in forms
-- [ ] Bot check switched on (needs Cloudflare keys), and request limits
+- [x] Bot check switched on and enforced
+- [x] Google sign-in open to everyone
+- [ ] Request limits
 - [x] Privacy policy and terms published
 - [ ] Privacy policy and terms reviewed by someone qualified
 - [ ] Daily database backup, and a practice restore

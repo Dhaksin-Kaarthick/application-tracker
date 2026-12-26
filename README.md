@@ -6,7 +6,7 @@ Applicants lose track of where they applied and when to follow up. This web app 
 
 ![Seven applications on a shared timeline, with two follow-ups due at the top](docs/timeline.jpg)
 
-**Status:** the hosted version works and is being prepared for launch; see the [launch plan](LAUNCH_PLAN.md).
+**[Try it live](https://application-tracker-beta-nine.vercel.app)**, or read the [launch plan](LAUNCH_PLAN.md).
 
 ## Features
 - **Timeline:** see how long each application has been waiting and what stage it reached
