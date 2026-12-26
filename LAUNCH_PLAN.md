@@ -21,8 +21,8 @@
 - [x] Daily reminder email in each person's time zone, with an unsubscribe link
 - [x] Works and tested offline
 - [x] Supabase project created, database structure added, access rules checked
-- [ ] Turn on Google sign-in and Gmail sending (needs the owner: see [SETUP.md](SETUP.md))
-- [ ] Private GitHub repository, and tests on every change
+- [x] Turn on Google sign-in and Gmail sending
+- [x] GitHub repository, with tests on every change
 - [ ] Put a private test version on Vercel, and test with real sign-in and email
 - [ ] Bot protection on sign-up, and request limits
 - [ ] Privacy policy and terms, reviewed by someone qualified
