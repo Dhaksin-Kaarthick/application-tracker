@@ -4,7 +4,7 @@ Applicants lose track of where they applied and when to follow up. This web app 
 
 ![Seven applications on a shared timeline, with two follow-ups due at the top](docs/timeline.jpg)
 
-**Status:** works and is tested locally. The hosted version is being set up; see the [launch plan](LAUNCH_PLAN.md).
+**Status:** the hosted version works and is being prepared for launch; see the [launch plan](LAUNCH_PLAN.md).
 
 ## Features
 - **Timeline:** see how long each application has been waiting and what stage it reached
@@ -20,13 +20,14 @@ Applicants lose track of where they applied and when to follow up. This web app 
 The screenshots use made-up data.
 
 ## Built with
-React, TypeScript, Vite, Node.js, Express, PostgreSQL (Supabase), Vercel, GitHub Actions
+React, TypeScript, Vite, Three.js, Node.js, Express, PostgreSQL (Supabase), Vercel, GitHub Actions
 
 ## Engineering decisions
 - **Privacy is enforced by the database.** Row level security limits each query to the signed-in user's rows, so a bug in the API can't leak someone else's CV. Tests sign in as one user and try to read, change and delete another's data.
 - **Private by default.** Tables sit in a schema that Supabase's public API doesn't expose, and logs never include CV text or email addresses.
 - **Reminders are never sent twice.** Each person is claimed in the database before sending, so overlapping runs are safe. If sending fails, the claim is released and it's tried again next time.
 - **CV matching needs no AI service.** It uses a list of about 170 skills with common spellings, and understands cases like "Power BI or Tableau" (either is enough) and "excel in a fast-paced team" (not the spreadsheet). It looks for names, so it can't judge depth of experience.
+- **Animated, but considerate.** The 3D background loads after the page, runs at about 140 frames a second on integrated laptop graphics, stops itself on slow computers, and respects the "reduce motion" setting.
 - **Develops offline.** An embedded PostgreSQL and a stand-in for Supabase sign-in let the whole site and its tests run without any accounts.
 
 ## Run it
