@@ -11,7 +11,7 @@ export function Overview({ state, run }: { state: AppState; run: Run }) {
 
   if (applications.length === 0) {
     return (
-      <div className="empty panel">
+      <div className="empty panel" data-tilt>
         <h1>Add the first job you’ve applied for</h1>
         <p>You’ll see how long each application has been waiting, and get a follow-up date for every one.</p>
         <div className="actions">

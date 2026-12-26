@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { addDays, daysBetween, today } from '../shared/dates.ts';
 import { isClosed, STATUS_LABEL, type Application } from '../shared/types.ts';
 import { dueText, nextReminder, plural, quietDays, shortDate, timelineOrder } from './format.ts';
@@ -63,10 +64,10 @@ export function Timeline({ apps }: { apps: Application[] }) {
         </div>
       </div>
       <ul>
-        {timelineOrder(apps).map((app) => {
+        {timelineOrder(apps).map((app, index) => {
           const total = app.match ? app.match.matched.length + app.match.missing.length : 0;
           return (
-            <li key={app.id} className={isClosed(app.status) ? 'closed' : ''}>
+            <li key={app.id} className={isClosed(app.status) ? 'closed' : ''} style={{ '--order': Math.min(index, 10) } as CSSProperties}>
               <a className="row" href={`#/application/${app.id}`}>
                 <span className="who">
                   <strong>{app.role}</strong>

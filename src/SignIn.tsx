@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
+import { MotionToggle } from './Backdrop.tsx';
 import { BOT_CHECK_KEY, BotCheck } from './BotCheck.tsx';
 import { authMessage, supabase } from './session.ts';
 
@@ -9,7 +10,7 @@ const home = () => `${window.location.origin}/`;
 function Card({ children }: { children: ReactNode }) {
   return (
     <main className="gate">
-      <div className="panel">{children}</div>
+      <div className="panel" data-tilt>{children}</div>
       <LegalLinks />
     </main>
   );
@@ -20,6 +21,7 @@ export function LegalLinks() {
     <p className="legal-links">
       <a href="/privacy.html">Privacy policy</a>
       <a href="/terms.html">Terms</a>
+      <MotionToggle />
     </p>
   );
 }
