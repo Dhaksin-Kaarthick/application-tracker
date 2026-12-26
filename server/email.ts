@@ -13,7 +13,7 @@ export type Send = (email: Email) => Promise<void>;
 
 /** Gmail works without owning a domain. It needs an app password, not the account's own password. */
 export function gmailSender(user: string, password: string): Send {
-  const transport = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user, pass: password } });
+  const transport = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user, pass: password.replaceAll(' ', '') } });
   return async ({ unsubscribeUrl, ...email }) => {
     await transport.sendMail({
       from: { name: 'Application tracker', address: user },

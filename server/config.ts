@@ -7,5 +7,5 @@ export function env(name: string): string {
   return value;
 }
 
-export const openDatabase = () => connect(env('DATABASE_URL'), process.env.DATABASE_CA);
+export const openDatabase = () => connect(env('DATABASE_URL'), env('DATABASE_PASSWORD'));
 export const openVerifier = () => supabaseVerifier(env('VITE_SUPABASE_URL').replace(/\/$/, ''));

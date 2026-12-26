@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { SUPABASE_CA } from './supabase-ca.ts';
 
 export interface Tx {
   query<T>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>;
@@ -18,11 +19,16 @@ export function asUser<T>(db: Database, userId: string, work: (tx: Tx) => Promis
   });
 }
 
-export function connect(connectionString: string, ca?: string): Database {
+export function connect(address: string, password: string): Database {
+  const url = new URL(address);
   const pool = new pg.Pool({
-    connectionString,
-    // Always check that we're talking to the real database server.
-    ssl: ca ? { ca } : true,
+    host: url.hostname,
+    port: Number(url.port),
+    user: decodeURIComponent(url.username),
+    password,
+    database: url.pathname.slice(1),
+    // Refuses to connect to anything but the real database server.
+    ssl: { ca: SUPABASE_CA },
     max: 5,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 10_000,
