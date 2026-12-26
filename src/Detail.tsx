@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { calendarFile } from '../shared/calendar.ts';
+import { calendarFile, googleCalendarUrl } from '../shared/calendar.ts';
 import { today } from '../shared/dates.ts';
 import { isClosed, STATUS_LABEL, STATUSES, type Application, type Match, type SkillResult, type Status, type StatusEvent } from '../shared/types.ts';
 import { api, type Run } from './api.ts';
@@ -65,9 +65,22 @@ function Reminders({ app, run }: { app: Application; run: Run }) {
               <span>{r.done ? `${r.note}, due ${shortDate(r.due_on)}` : dueText(r)}</span>
             </label>
             {!r.done && (
-              <button className="link" onClick={() => download('follow-up.ics', 'text/calendar', calendarFile({ ...app, ...r }))}>
-                Add to calendar
-              </button>
+              <>
+                <a
+                  target="_blank"
+                  rel="noreferrer"
+                  href={googleCalendarUrl(
+                    { ...app, ...r },
+                    `${window.location.origin}/#/application/${app.id}`,
+                    Intl.DateTimeFormat().resolvedOptions().timeZone,
+                  )}
+                >
+                  Add to Google Calendar
+                </a>
+                <button className="link" onClick={() => download('follow-up.ics', 'text/calendar', calendarFile({ ...app, ...r }))}>
+                  Other calendar
+                </button>
+              </>
             )}
             <button className="link" aria-label={`Delete reminder: ${r.note}`} onClick={() => run(api.deleteReminder(r.id))}>Delete</button>
           </li>

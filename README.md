@@ -10,7 +10,7 @@ Applicants lose track of where they applied and when to follow up. This web app 
 
 ## Features
 - **Timeline:** see how long each application has been waiting and what stage it reached
-- **Reminders:** a daily email in your own time zone when a follow-up is due, plus calendar export
+- **Reminders:** a daily email in your own time zone when a follow-up is due, plus one-click adding to Google Calendar, or a file for other calendars
 - **CV match:** upload a PDF or Word CV and see which skills a job asks for that your CV doesn't mention, split into required and nice to have
 - **Accounts:** sign in with Google or email and password
 - **Your data is yours:** download everything, or delete your account and all its data

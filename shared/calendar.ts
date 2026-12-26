@@ -43,3 +43,21 @@ export function calendarFile(r: { id: number; due_on: string; note: string; comp
     '',
   ].map(fold).join('\r\n');
 }
+
+/** Opens Google Calendar with the reminder filled in, at 9am so its usual notification fires. The person presses Save there. */
+export function googleCalendarUrl(
+  r: { due_on: string; note: string; company: string; role: string; contact: string },
+  link: string,
+  timeZone: string,
+): string {
+  const day = compact(r.due_on);
+  const url = new URL('https://calendar.google.com/calendar/render');
+  url.search = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: `${r.note}: ${r.role} at ${r.company}`.slice(0, 300),
+    dates: `${day}T090000/${day}T091500`,
+    ctz: timeZone,
+    details: [r.contact && `Contact: ${r.contact}`, link].filter(Boolean).join('\n'),
+  }).toString();
+  return url.href;
+}
